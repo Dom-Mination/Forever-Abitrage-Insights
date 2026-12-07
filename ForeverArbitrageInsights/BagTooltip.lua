@@ -27,12 +27,49 @@ end
 
 local coin = addon.FormatCopper
 
+function addon.MatchingListingLow(snapshot, item)
+    local market = snapshot and item and snapshot.items[item.id]
+    if not market then return end
+    if addon.HasComparableAuctionVariants(item.id) then return addon.LowestScannedAsk(snapshot, item.id) end
+    local key = addon.AuctionVariantKey(item.link)
+    if not key then return end
+    if market.variantLows then return market.variantLows[key] end
+    -- An older single-listing snapshot has an unambiguous link and price.
+    if market.listings == 1 and key == addon.AuctionVariantKey(market.link) then
+        return addon.LowestScannedAsk(snapshot, item.id)
+    end
+end
+
+local function verdict(tooltip, snapshot, id, link, vendor, blocked, count)
+    local ask = not blocked and addon.MatchingListingLow(snapshot, {id=id, link=link})
+    local units = count or 1
+    local caption, r, g, b = "Price unavailable", 0.8, 0.8, 0.8
+    if blocked and vendor ~= nil then
+        caption = vendor > 0 and "Vendor it" or "No resale value"
+    elseif ask and vendor ~= nil then
+        local net = addon.NetCopper(math.floor(ask * units), addon.Assumptions().commission)
+        caption = net > vendor * units and "Auction it" or "Vendor it"
+    end
+    if caption == "Auction it" then r,g,b = 0.45,0.95,0.48 end
+    if caption == "Vendor it" then r,g,b = 1,0.42,0.38 end
+    tooltip:AddDoubleLine("If selling", caption, 1,0.82,0.52,r,g,b)
+end
+
 local function addPrice(tooltip, entry, isBag)
     local settings = addon.Assumptions()
     if settings.bagTooltips == false or not entry.itemID then return end
     local snapshot = addon.GetSnapshot()
+    local lookup = C_Item and C_Item.GetItemInfo or GetItemInfo
+    local vendor, binding
+    if lookup then
+        local price, _, _, bind = select(11, lookup(entry.hyperlink or entry.itemID))
+        vendor, binding = addon.VendorPayout(entry.itemID, price, entry.hasNoValue), bind
+    end
+    local blocked = entry.isBound or binding == (Enum and Enum.ItemBind and Enum.ItemBind.OnAcquire or 1)
+    verdict(tooltip, snapshot, entry.itemID, entry.hyperlink, vendor, blocked, entry.stackCount)
+    if blocked then return true end
     local unit = snapshot and addon.LowestScannedAsk(snapshot, entry.itemID)
-    if not unit then return end
+    if not unit then return true end
     local unitPrice = unit % 1 == 0 and coin(unit) or string.format("%.2fc", unit)
     tooltip:AddDoubleLine("Insights AH low / unit", unitPrice, 0.90, 0.76, 0.43, 1, 1, 1)
     if not addon.HasComparableAuctionVariants(entry.itemID) then
@@ -70,7 +107,7 @@ end
 local function addBagPrice(tooltip, bag, slot)
     if type(bag) ~= "number" or type(slot) ~= "number" or not C_Container then return end
     local entry = C_Container.GetContainerItemInfo(bag, slot)
-    if not entry or entry.isBound or not entry.stackCount or entry.stackCount < 1 then return end
+    if not entry or not entry.stackCount or entry.stackCount < 1 then return end
     return addPrice(tooltip, entry, true)
 end
 
@@ -146,6 +183,7 @@ local function addItemValues(tooltip, link, itemID, context, bound)
         if unit then ask = unit % 1 == 0 and coin(unit) or string.format("%.2fc", unit) end
         tooltip:AddDoubleLine(equipped and "AH replacement / unit" or "Insights AH low / unit", ask, 0.90, 0.76, 0.43, 1, 1, 1)
     end
+    verdict(tooltip, snapshot, itemID, link, vendor, bound or bindType == onPickup)
     tooltip:AddDoubleLine("Vendor sell / unit", vendor and coin(vendor) or "Unavailable",
         0.90, 0.76, 0.43, 1, 1, 1)
     if snapshot then
@@ -200,6 +238,8 @@ if TooltipDataProcessor and C_TooltipInfo and itemType then
             addEquippedValues(tooltip, args[1], args[2], data and data.id)
         elseif getter == "GetRecipeReagentItem" or getter == "GetRecipeResultItem" then
             recipeItem(tooltip, getter, args, data)
+        elseif getter == "GetHyperlink" and type(args[1]) == "string" then
+            addItemValues(tooltip, args[1])
         elseif isProfessionTooltip(tooltip) then
             local itemID = data and data.id
             if not itemID and getter == "GetItemByID" then itemID = args[1] end
@@ -207,9 +247,18 @@ if TooltipDataProcessor and C_TooltipInfo and itemType then
                 itemID = tonumber(args[1]:match("item:(%d+)"))
             end
             if itemID then addPrice(tooltip, { itemID = itemID }, false) end
+        elseif getter == "GetItemByID" then
+            addItemValues(tooltip, nil, args[1])
+        elseif data and data.id then
+            addItemValues(tooltip, nil, data.id)
         end
     end)
 elseif GameTooltip then
+    if GameTooltip.SetHyperlink then
+        hooksecurefunc(GameTooltip, "SetHyperlink", function(tooltip, link)
+            if addItemValues(tooltip, link) then tooltip:Show() end
+        end)
+    end
     if ItemRefTooltip and ItemRefTooltip.SetHyperlink then
         hooksecurefunc(ItemRefTooltip, "SetHyperlink", function(tooltip, link)
             if addItemValues(tooltip, link) then tooltip:Show() end

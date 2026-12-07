@@ -165,7 +165,6 @@ function addon.BuildPortfolio(page, openScenario)
     local amount = addon.CreateMoneyInput(entryPanel, 296, 66)
     local notice = label(entryPanel, 14, 135, "", "GameFontHighlightSmall")
     local rows, offset, shown = {}, 0, {}
-    local pass, fail
     local previous, following, filter, action, adjustment, delete, simulate, undo
     local selected, filterMode, lossMode = nil, "All", false
     local refresh
@@ -181,6 +180,22 @@ function addon.BuildPortfolio(page, openScenario)
             units:SetText(entry and tostring(entry.quantity) or "")
             local cost = entry and entry.result.investment
             amount:SetCopper(cost and cost <= 1000009999 and cost or nil)
+        end
+    end
+
+    local function rate(entry, verdict)
+        if not entry or not entry.trade then return end
+        entry.review = entry.review ~= verdict and verdict or nil
+        refresh()
+    end
+
+    local function acceptReceipt(entry)
+        local receipt = entry and entry.vendorReceipt
+        if receipt and entry.character == UnitGUID("player") and addon.RecordTradeEvent(entry, receipt.units, receipt.copper) then
+            entry.vendorReceipt = nil
+            loadSelection(entry)
+            notice:SetText(string.format("Recorded %d vendored for %s.", receipt.units, money(receipt.copper)))
+            refresh()
         end
     end
 
@@ -225,6 +240,13 @@ function addon.BuildPortfolio(page, openScenario)
             end
             row.art(entry and entry.itemID, nil, entry ~= nil)
             for column, cell in ipairs(row.cells) do cell:SetText(values and values[column] or "") end
+            local canRate = entry ~= nil and entry.trade ~= nil
+            row.pass:SetShown(canRate)
+            row.fail:SetShown(canRate)
+            local receipt = entry and entry.character == UnitGUID("player") and entry.vendorReceipt
+            row.receipt:SetShown(not not receipt)
+            row.cells[2]:SetShown(not receipt)
+            if receipt then row.receipt:SetText(string.format("Log %d · %s", receipt.units, money(receipt.copper))) end
             row.review:SetShown(entry ~= nil)
         end
         local trade = selected and selected.trade
@@ -233,8 +255,6 @@ function addon.BuildPortfolio(page, openScenario)
         local lastEntry = event and (event.units and string.format("  •  Last sale: %d for %s", event.units, money(event.copper))
             or ("  •  Last loss: " .. money(event.copper))) or ""
         selection:SetText(selected and (selected.name .. (trade and string.format("  •  Bought %d for %s", trade.quantity, money(trade.cost)) or "") .. lastEntry) or "Select a plan to record a purchase or a sale.")
-        pass:SetEnabled(trade ~= nil)
-        fail:SetEnabled(trade ~= nil)
         units:SetEnabled(selected ~= nil and not lossMode and (not remaining or remaining > 0))
         unitsLabel:SetText(lossMode and "" or "Units")
         amountLabel:SetText(not trade and "Actual cost" or lossMode and "Deposit lost" or "Net received")
@@ -267,20 +287,16 @@ function addon.BuildPortfolio(page, openScenario)
         row.cells[1]:SetWidth(228)
         row.cells[1]:SetJustifyH("LEFT")
         row.cells[1]:SetWordWrap(false)
-        row.review = button(tableBody, 825, y - 5, 100, "Review", function()
+        row.pass = button(tableBody, 808, y - 5, 31, "|TInterface\\RaidFrame\\ReadyCheck-Ready:16|t", function() rate(row.entry,"Success") end)
+        row.fail = button(tableBody, 842, y - 5, 31, "|TInterface\\RaidFrame\\ReadyCheck-NotReady:16|t", function() rate(row.entry,"Failure") end)
+        row.receipt = button(tableBody, 287, y - 5, 132, "", function() acceptReceipt(row.entry) end)
+        row.review = button(tableBody, 877, y - 5, 68, "Review", function()
             loadSelection(row.entry)
             refresh()
         end)
         rows[index] = row
     end
 
-    local function review(verdict)
-        if not selected or not selected.trade then return end
-        selected.review = selected.review ~= verdict and verdict or nil
-        refresh()
-    end
-    pass = button(page, 240, 315, 116, "|TInterface\\RaidFrame\\ReadyCheck-Ready:16|t Success", function() review("Success") end)
-    fail = button(page, 362, 315, 116, "|TInterface\\RaidFrame\\ReadyCheck-NotReady:16|t Failure", function() review("Failure") end)
     previous = button(page, 28, 315, 96, "Previous", function()
         offset = offset - #rows
         refresh()
@@ -351,12 +367,7 @@ function addon.BuildPortfolio(page, openScenario)
     end)
     local receiptButton
     receiptButton = button(entryPanel, 665, 65, 255, "Record merchant receipt", function()
-        local receipt = selected and selected.vendorReceipt
-        if receipt and selected.character == UnitGUID("player") and addon.RecordTradeEvent(selected, receipt.units, receipt.copper) then
-            selected.vendorReceipt = nil
-            loadSelection(selected)
-            refresh()
-        end
+        acceptReceipt(selected)
     end)
     local refreshRows = refresh
     refresh = function()

@@ -47,7 +47,7 @@ assert(lines["Insights AH low / unit"] and not lines["Stack net ×10"])
 C_Item = nil
 owner = {}
 show("GetItemByID", {765})
-assert(not next(lines))
+assert(lines["If selling"] == "Price unavailable")
 ItemRefTooltip = {AddDoubleLine=GameTooltip.AddDoubleLine, AddLine=GameTooltip.AddLine}
 local linked = "|cff0070dd|Hitem:765:0:0:0|h[Herb]|h|r"
 local binding = 2
@@ -58,10 +58,12 @@ end }
 ItemRefTooltip.info = {getterName="GetHyperlink", getterArgs={linked}}
 callback(ItemRefTooltip, {id=765})
 assert(lines["Insights AH low / unit"]=="20c" and lines["Vendor sell / unit"]=="7c")
+assert(lines["If selling"]=="Auction it")
 binding = 1
 lines = {}
 callback(ItemRefTooltip, {id=765})
 assert(not lines["Insights AH low / unit"] and lines["Vendor sell / unit"]=="7c")
+assert(lines["If selling"]=="Vendor it")
 binding = 2
 ItemRefTooltip.info.getterArgs={"item:999"}
 callback(ItemRefTooltip, {id=999})

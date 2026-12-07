@@ -69,18 +69,7 @@ local function canSell(location, info)
     return true
 end
 
-local function listingLow(snapshot, item)
-    local market = snapshot and item and snapshot.items[item.id]
-    if not market then return end
-    if addon.HasComparableAuctionVariants(item.id) then return addon.LowestScannedAsk(snapshot, item.id) end
-    local key = addon.AuctionVariantKey(item.link)
-    if not key then return end
-    if market.variantLows then return market.variantLows[key] end
-    -- An older single-listing snapshot has an unambiguous link and price.
-    if market.listings == 1 and key == addon.AuctionVariantKey(market.link) then
-        return addon.LowestScannedAsk(snapshot, item.id)
-    end
-end
+local listingLow = addon.MatchingListingLow
 
 local function inventory(blocked)
     local items, groups = {}, {}

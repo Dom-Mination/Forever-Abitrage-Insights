@@ -119,7 +119,7 @@ Open Insights Tools and choose Trade History. A confirmed purchase through the v
 Click Review. Enter units sold and Net received, meaning the total gold you got after fees. Record lost deposits separately. If the addon can match a sale to a shopkeeper to a single open trade, it can offer the amount for you to confirm.
 
 ## Give the trade a verdict
-Use Success or Failure for your own rating. A trade can make a little gold and still be a failure if it took too long. Show: Profitable filters for gold actually earned. Performance chart shows those results over time. Hover a new opportunity for an item to see your last matching trade.
+Click the green check or red X directly on a trade row to rate it. Click the same mark again to clear it. When a merchant receipt matches, click Log on the row to record the displayed quantity and payout. Closed trades show their financial result automatically. A trade can make a little gold and still be a failure if it took too long. Show: Profitable filters for gold actually earned. Performance chart shows those results over time. Hover a new opportunity for an item to see your last matching trade.
 ]=] },
     { "Settings and help", "Set limits and fix common problems", [=[
 ## Start with a spend limit
