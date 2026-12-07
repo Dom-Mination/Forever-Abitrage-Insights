@@ -15,7 +15,7 @@ Hover an item in a mob’s loot window or click an item linked in chat to see th
 
 ## Learn the addon
 
-The first time you open Insights Tools, it starts on the **Guide** tab. Return anytime with `/fai guide`. The [onboarding guide](GUIDE.md) covers the same material for reference outside the game.
+The first time you open Insights Tools, it starts on the **Guide** tab. Return anytime with `/fai guide`. The onboarding guide covers the same material for reference outside the game.
 
 ## IMPORTANT!!!
 
