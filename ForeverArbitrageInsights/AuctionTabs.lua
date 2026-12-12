@@ -197,7 +197,7 @@ local function attach()
         pendingSearch = { id = itemID, name = itemName, timestamp = time(), openItem = openItem, singles = singles }
         local ready = not addon.ScanInProgress() and (not api or not api.IsThrottledMessageSystemReady
             or api.IsThrottledMessageSystemReady())
-        pendingSearch.needsSearch = singles and not ready
+        pendingSearch.needsSearch = openItem and not ready
         local searched = ready and searchBar.StartSearch and pcall(searchBar.StartSearch, searchBar) or false
         if fromCalculator then
             rememberQuote()
@@ -219,7 +219,10 @@ local function attach()
     end
     addon.BuildScanPage(pages[1], function() browse() end)
     addon.BuildOpportunityPage(pages[2], true, addon.AnalyzeQuote)
-    addon.BuildOpportunityPage(pages[3], false, addon.AnalyzeQuote)
+    addon.BuildFlipViews(pages[3], function(id)
+        selectTab(5)
+        pages[5].FindBagItem(id)
+    end, function() selectTab(1) end)
     showItem = addon.BuildMarketExplorer(pages[4], function() selectTab(1) end)
     addon.BuildSellingPage(pages[5], auction, browse)
     addon.BuildOpportunityPage(pages[6], false, addon.AnalyzeQuote, true)

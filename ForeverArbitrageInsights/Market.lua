@@ -250,6 +250,42 @@ local function rememberWatchedHistory(market, scan)
     end
 end
 
+-- Keep one compact closing median per item and day beyond the detailed scan window.
+local function saveDailyMedians(market, scan)
+    local day = math.floor(scan.requested / 86400)
+    market.dailyMedians = market.dailyMedians or {}
+    for key in pairs(market.dailyMedians) do
+        if key < day - 13 then market.dailyMedians[key] = nil end
+    end
+    local close = {}
+    for id, ask in pairs(scan.asks) do
+        if ask.spread then close[id] = ask.spread.median end
+    end
+    market.dailyMedians[day] = close
+end
+
+function addon.TrendDays(timestamp)
+    local market, byDay = realmMarket(), {}
+    local today = math.floor(timestamp / 86400)
+    for _, entry in ipairs(market.history or {}) do
+        local day = math.floor(entry.timestamp / 86400)
+        if entry.asks and day >= today - 13 and day < today then
+            byDay[day] = {asks=entry.asks}
+        end
+    end
+    for day, prices in pairs(market.dailyMedians or {}) do
+        if day >= today - 13 and day < today then byDay[day] = {prices=prices} end
+    end
+    local days = {}
+    for day = today - 13, today - 1 do
+        if byDay[day] then
+            byDay[day].day = day
+            days[#days + 1] = byDay[day]
+        end
+    end
+    return days
+end
+
 function addon.FlipPriceHistory(snapshotTime)
     local history = {}
     for _, entry in ipairs(realmMarket().history or {}) do
@@ -308,6 +344,65 @@ function addon.CancelScan()
     if active then
         finish("Scan stopped. The previous snapshot is still available.", "Scan stopped.")
     end
+end
+
+local function cachedVendorPrice(id)
+    if not C_Item or not C_Item.GetItemInfo or not C_Item.IsItemDataCachedByID
+        or not C_Item.IsItemDataCachedByID(id) or not addon.HasComparableAuctionVariants(id) then return end
+    return addon.VendorPayout(id, (select(11, C_Item.GetItemInfo(id))))
+end
+
+function addon.CommonVendorItems()
+    local byID, prices = {}, {}
+    local function payout(id)
+        if prices[id] == nil then prices[id] = cachedVendorPrice(id) or false end
+        return prices[id]
+    end
+    local function sight(id, stamp, purchase, name, vendor)
+        local row = byID[id] or {id=id, scans=0, buys=0, last=0}
+        byID[id] = row
+        if purchase then row.buys = row.buys + 1 else row.scans = row.scans + 1 end
+        if stamp >= row.last then row.vendor = vendor end
+        row.last = math.max(row.last, stamp)
+        row.name = name or row.name
+    end
+    for _, scan in ipairs(realmMarket().history or {}) do
+        scan.vendorLows = scan.vendorLows or {}
+        -- Older saves retain detailed asks for only their most recent scans.
+        for id, ask in pairs(scan.asks or {}) do
+            local vendor = payout(id)
+            if not scan.vendorLows[id] and vendor and ask.low and ask.low < vendor then
+                scan.vendorLows[id] = {low=ask.low, vendor=vendor, name=addon.ResolveMarketItemName(id)}
+            end
+        end
+        for id, record in pairs(scan.vendorLows) do
+            local vendor = payout(id) or addon.VendorPayout(id, record.vendor)
+            if vendor and record.low < vendor then sight(id, scan.timestamp, false, record.name, vendor) end
+        end
+    end
+    for _, entry in ipairs(addon.Database().tradePlans or {}) do
+        local trade, id = entry.trade, entry.itemID
+        if entry.route == "vendor" and entry.market == addon.MarketName() and trade and id then
+            local vendor = payout(id) or addon.VendorPayout(id, entry.sale)
+            if vendor and trade.cost < vendor * trade.quantity then
+                sight(id, trade.timestamp, true, entry.name, vendor)
+            end
+        end
+    end
+    local result = {}
+    for id, row in pairs(byID) do
+        if row.scans >= 2 or row.buys >= 2 then
+            row.name = addon.ResolveMarketItemName(id, row.name) or ("Item #" .. id)
+            result[#result+1] = row
+        end
+    end
+    table.sort(result, function(a,b)
+        if a.scans ~= b.scans then return a.scans > b.scans end
+        if a.buys ~= b.buys then return a.buys > b.buys end
+        if a.last ~= b.last then return a.last > b.last end
+        return a.id < b.id
+    end)
+    return result
 end
 
 function addon.ScanHistory()
@@ -410,6 +505,11 @@ local function processBatch(scan)
     for index = first, last do
         local id = scan.ids[index]
         local item = scan.items[id]
+        scan.vendorLows = scan.vendorLows or {}
+        local vendor = cachedVendorPrice(id)
+        if vendor and scan.asks[id].low < vendor then
+            scan.vendorLows[id] = {low=scan.asks[id].low, vendor=vendor, name=item.name}
+        end
         scan.asks[id].spread = addon.AskSpread(addon.PriceTiers(item), item.units)
     end
     if last < #scan.ids then
@@ -424,7 +524,7 @@ local function processBatch(scan)
     }
     market.history = market.history or {}
     table.insert(market.history, {
-        timestamp = scan.requested, listings = scan.accepted, items = #scan.ids, asks = scan.asks,
+        timestamp = scan.requested, listings = scan.accepted, items = #scan.ids, asks = scan.asks, vendorLows = scan.vendorLows,
     })
     local expired = market.history[#market.history - 8]
     if expired then expired.asks = nil end
@@ -432,6 +532,7 @@ local function processBatch(scan)
     for id, watch in pairs(market.liquidity or {}) do
         sampleLiquidity(watch, scan.items[id], scan.requested)
     end
+    saveDailyMedians(market, scan)
     rememberWatchedHistory(market, scan)
     finish(string.format("Scan complete. Cached %d buyout listings across %d items. Skipped %d records.",
         scan.accepted, #scan.ids, scan.total - scan.accepted), "Scan completed.")

@@ -14,18 +14,183 @@ Open Market Analysis and search for something you know, like Copper Ore. Select 
 ## 4. Open your tools anywhere
 Type /fai in chat or click the coin on your minimap. The Guide tab brings you here. You can also type /fai guide to open this guide directly.
 ]=] },
-    { "Price words", "What the prices mean", [=[
-## What sellers are asking
-An ask is a seller's price. A buyout is what you pay to buy immediately. The lowest ask is the cheapest one the scan saw. The median is the middle price after sorting all listed units from cheap to expensive. A stack of 20 counts as 20 units.
+    { "Dictionary", "Dictionary", [=[
+## Acquisition cost / buy cost / actual cost
+What you pay to get the items. Average unit cost is total paid divided by units bought. Maximum acquisition cost is the most you can pay and still meet the Calculator's return goal under your assumptions.
 
-## What you'll actually pay
-A stack is a group of items sold together. If a stack of 20 is listed at 10 copper each, the whole stack costs 200 copper, or 2 silver. Investment means the total you must spend up front.
+## AH / Auction House
+The market where players post items for other players to buy. AH to vendor means buying here and selling to a shopkeeper. Vendor to AH means buying from a shop and finding a player to buy it.
 
-## What you could earn
-Projected profit is an estimate based on the resale price and number sold. ROI means return on investment. If you spend 10 silver and earn 2 silver in profit, your ROI is 20%. Realized profit is what you've actually earned on the units already sold, after their share of the purchase cost and any recorded losses.
+## AH cut / commission / fee
+The percentage the AH keeps when an auction sells. At a 5% cut, a 1g sale pays 95s before other costs.
 
-## What a scan can tell you
-The list records sellers' prices. Items can disappear because someone bought them, the seller canceled, or time ran out. Your recorded sales show what you actually sold and for how much.
+## AH replacement / unit
+The scanned cost of buying another copy of an equipped item. Gear with different stats can have different prices.
+
+## Arbitrage / flip
+Buying an item in one place or at one price and reselling it for more. A straight AH flip needs another player to buy your listing.
+
+## Ask / asking price / buyout
+The seller's price for an immediate purchase. A bid is an offer in the auction. Check whether a price covers one item or the whole stack.
+
+## Auction it / Vendor it
+In Selling, the addon compares the listing's payout after the AH cut with what a shop would pay for the same quantity. Auction it means the listing would pay more if it sells.
+
+## Bag sum / sell as-is
+The estimated combined payout for items already in your bags. Sell as-is values them in their current form. Craft + sell after costs estimates what you'd get by following the crafting plan.
+
+## Batch / lot / quantity (qty)
+The number of items in one plan. A unit is one individual item. A stack groups units together. Ten stacks of five contain 50 units.
+
+## Break-even ask / unit
+The lowest price per item that covers costs under the displayed assumptions. The Calculator can include lost deposits and the value you give unsold items.
+
+## Break-even chance
+On Selling, the minimum chance of a sale needed to beat the immediate vendor payout, given the deposit you lose on an expiry. This is a required threshold. Actual demand is a separate question.
+
+## Budget / spend limit / capital
+Gold available to spend on a plan. A zero spend limit uses the gold in your bags. Over budget means buying the proposed quantity would cost more than the available amount.
+
+## Buy-through / clear the cheap units
+Buy every listing below the next price you hope to sell at. The investment includes all the stacks you must buy along the way.
+
+## Candle / body / wick
+A picture of listed prices in one scan. The wick spans the cheapest to the highest ask. The body covers the middle half of listed units, and the gold mark shows the median.
+
+## Cash break-even / cash recovery
+In Flipping, Break-even sold shows the percentage and units needed at the modeled relist price after the AH cut, before lost deposits. A higher percentage leaves less room for unsold items. In Calculator, cash break-even shows how many units must sell to earn back the batch's purchase cost and modeled lost deposits. If it says 14 of 20, the first 14 sales cover that outlay at the chosen price.
+
+## Cash change after sales / cash net
+Sale proceeds after the AH cut, less purchase costs and deposits lost. Items still sitting in your bags contribute no cash yet.
+
+## Cash required upfront / gold at risk
+The purchase cost plus the deposit needed to post the batch. A refundable deposit still needs gold in hand.
+
+## Commodity
+An item traded in interchangeable units. Check the per-unit price and quantity to see what the order costs.
+
+## Competing units / nearby supply / listed supply
+Listed supply counts items offered for sale. Nearby supply counts the portion around a price. In straight flips, nearby competition counts units left after your buy up to 10% above the modeled target.
+
+## Copper (c) / silver (s) / gold (g)
+100 copper make 1 silver. 100 silver make 1 gold. An ask of 1s 80c is 180 copper per item.
+
+## Craft cost / quoted cost / yield
+Craft cost is the price of the materials for a recipe. Yield is how many items the craft makes. Divide the batch cost by the output quantity to compare it with a unit sale price.
+
+## Cumulative profit
+A running total of realized gains and losses from recorded trades over time.
+
+## Daily median / reference price
+The daily median is the middle listed unit price in the day's closing scan. A reference price uses earlier observations as a comparison for today's ask.
+
+## Deposit / upfront listing deposit
+Gold paid to post an auction. A successful sale normally returns it. A lost deposit is money kept by the AH when a listing expires. Manual deposit means a value you entered yourself.
+
+## Depth / price tier
+A tier groups listings at a price. Buyout depth shows how many units are available as you move up through prices. Cumulative depth counts everything at or below the selected price.
+
+## Discount / undercut
+An undercut is a listing cheaper than competing listings. Discounts highlights unusually cheap stock below a cluster of higher asks. The higher asks show what other sellers want.
+
+## Duration / expiry / after one expiry
+Duration is how long a listing runs. An expiry is a listing that times out unsold. After one expiry, then sale shows the effect of losing one deposit before eventually selling.
+
+## Estimated buyout / estimated ask / starter price
+A suggested posting price used when the scan has no matching buyout. A related gear variant or a fallback estimate can supply the starting value.
+
+## Extra from recommended crafts / gain vs raw
+How much more the crafting plan could pay than selling the ingredients as they are, after accounting for added purchases.
+
+## Gross / gross proceeds
+Total sale price before the AH takes its cut. Selling five items for 2s each brings in 10s gross.
+
+## Holdings / open inventory at cost
+Items from a recorded purchase that you still hold. At cost values the remaining units at their share of the original purchase price.
+
+## Investment / paid total
+Investment is the amount a plan requires to acquire the batch. Paid total is what you recorded spending on the actual purchase.
+
+## Liquidity / movement
+How readily buyers take an item at a price. A supply drop means fewer units appeared in a later scan. Purchases, cancellations and expiries can all cause a drop.
+
+## Logged sales / sales evidence / unproven
+Logged sales are sales recorded by the addon or player. Straight flips compare units recorded at the target or higher in the last 72 hours with units you plan to buy. Unproven means those records do not establish enough sales at that price.
+
+## Lowest ask / scanned AH low / matching buyout
+The cheapest offer seen in the saved scan. Matching buyout uses the applicable item variant. A live buyout is the price currently offered in WoW's Buy screen.
+
+## Margin / vendor margin / vs vendor
+The difference between two amounts. On a vendor flip, margin is the shop payout minus the buy cost. On Selling, vs vendor compares net auction proceeds with the shop payout.
+
+## Max flip units / above unit limit
+The largest number of units specified for a flip. Above unit limit identifies a purchase that would take more units to clear the cheap stock.
+
+## Max share of nearby supply / participation
+Limits how large the proposed purchase can be compared with units listed around the resale price. At 25%, 100 nearby units support a plan size of at most 25 under this limit.
+
+## Median ask / middle price
+Sort listed units from cheapest to most expensive and take the middle price. Each item counts once, so a stack of 20 has the weight of 20 singles.
+
+## Merchant receipt / sale receipt
+A record of units sold and money received. A matching merchant receipt lets you confirm a sale to a shopkeeper in Trade History.
+
+## Minimum profit / minimum ROI
+Filters that require a deal to clear a chosen gold gain or percentage return. A large percentage on a cheap item can still yield very little gold.
+
+## Net proceeds / net received / stack net
+The amount left from a sale after fees. Stack net applies to the whole stack. Net proceeds still have to cover what you paid before you earn a profit.
+
+## NPC payout / vendor value / vendor proceeds
+What an in-game shopkeeper pays when you sell the item. No vendor gold means the item pays zero. Vendor value unavailable means the addon lacks the price.
+
+## Opportunity cost / raw value
+What you give up by using items you already own. Ore in your bags can cost no extra gold to smelt, yet using it gives up the payout from selling the ore.
+
+## Payout / expected payout
+Money a sale would bring in. A payout can be smaller than the original purchase cost.
+
+## Profit / projected profit / modeled profit / profit if sold
+What remains after subtracting costs from proceeds under the displayed assumptions. Unit profit is the gain per item. The Calculator can also count a value you assign to leftover stock.
+
+## Quote / scan / snapshot
+A quote is an estimate built from prices and quantities. A snapshot saves the listings seen in one scan. A cached price comes from saved data and can differ from the live offer.
+
+## Realized profit / loss
+Gold earned on completed sales after their share of the purchase cost and recorded lost deposits. Unsold units keep their share of the cost in open inventory.
+
+## Recovery bet / recovery target / target reached
+A purchase made in the hope a fallen price rises again. The recovery target is the saved resale goal. Target reached means a qualifying recent scan clears the goal and cost checks. A sale still needs a buyer.
+
+## Relist / resale price / target ask
+To relist is to post an item for sale again. The resale target is the price you plan to ask per unit. In the Calculator, the target ask is the price needed for your chosen return.
+
+## Resale discount / reduce AH resale by
+A percentage taken off the reference ask when estimating a resale. A 10% discount on a 50g reference models a 45g sale.
+
+## ROI / return on investment / target ROI
+Profit as a percentage of the gold committed. Earning 2s on 10s is a 20% return. The Calculator includes the upfront deposit in the amount committed. Target ROI is the return you want.
+
+## Sales volume / sell-through / sell chance
+Volume counts units sold over a period. Sell-through is the share of a batch that sells, such as 8 of 20 units or 40%. Sell chance estimates how likely a sale is. In Calculator, you choose the sell-through assumption.
+
+## Scenario / sensitivity
+A scenario is a set of assumptions about price, cost and sales. Sensitivity charts show how the result changes when you change one of them.
+
+## Spread / asking price spread
+The distance between listed prices. A 35g low and 50g high span 15g. Listings at each price in between affect what it would cost to buy up to 50g.
+
+## Stack price / price per unit
+The stack price buys the whole group. Divide by the number of items to get the unit price. A stack of 20 priced at 2s costs 10c per unit.
+
+## Trending Down / price recovery
+Trending Down looks for a decline in daily median asks across several days. Recovery means the price later moves back toward an earlier level.
+
+## Unsold value per unit / inventory value remaining
+The value you assign to each leftover item in a scenario. Multiply by the unsold quantity to get remaining inventory value. You receive that gold only if you later sell.
+
+## Vendor price / merchant price
+Check the direction of the trade. Vendor sell value is what the shop pays you. A merchant purchase price is what you pay the shop for its stock.
 ]=] },
     { "Market charts", "Read the market charts", [=[
 ## Start with the three numbers
@@ -44,6 +209,8 @@ Equipment charts may group gear with different stats under the same name. Check 
 ]=] },
     { "Sell to a shop", "Buy cheap and sell to a shop", [=[
 ## Run a fresh scan first
+Open Common vendor flips to find items seen below vendor in at least two scans or two separate recorded vendor-flip purchases. The same listing can appear in consecutive scans. Search live checks today’s listings even during the full-scan cooldown. Buy only below the vendor payout.
+
 AH to vendor is the fastest-moving trade in the addon. Run a new full scan, then open Vendor Flips as soon as it finishes. A bargain can disappear in the time it takes to open the item's listings.
 
 If the addon showed a deal but the live list no longer has a price below what the shopkeeper pays, someone may already have bought the cheap copies. The Scan tab shows what was available when it checked. Use the live buyout to decide whether the deal is still there, then move on if the bargain is gone.
@@ -79,6 +246,12 @@ A flip means buying an item to sell it again at a higher price. Start by checkin
 An undercut is an offer below the other sellers' prices. To sell near the next higher price, you may need to buy all the cheaper units first. An expensive listing on its own tells you little about what a buyer will pay. The addon looks for recent recorded sales that cover the planned quantity at the price it uses.
 
 ## Read the other filters
+Discounts shows cheap units below a cluster of higher asks. Select an item to see the cost of buying the cheap listings, the next ask, and the projected profit. Sales recorded means recent recorded sales cover the quantity at the modeled resale price. Unproven means the higher ask still needs a buyer.
+
+Trending Down follows daily median asks. Look for two successive declines across three observed days and a current median at least 10% below the earlier reference. Select a candidate after buying, enter the units and total actually paid, then click Record purchase. Your holding appears at the top and in Trade History. Target reached requires a scan within the last hour after your purchase, an ask at or above your saved target, and positive proceeds after costs. Open Selling finds the item in your bags. Record actual sales and lost deposits in Trade History.
+
+Click Chart from a flip to open its market history. Back to Flipping returns to the same list position and selection.
+
 Recovery bets assume the price will climb back toward an earlier level. Above unit limit shows larger opportunities that exceed your usual maximum item count. Check current prices before placing any purchase.
 ]=] },
     { "Crafting and bags", "Make something or sell what you have", [=[

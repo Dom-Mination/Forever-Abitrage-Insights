@@ -37,6 +37,16 @@ local function minimumAsk(required, units, commission)
     return ask
 end
 
+function addon.FlipBreakEvenText(quote)
+    local price = math.floor(quote.sale)
+    if price <= 0 then return "Unreachable" end
+    -- Net payout depends on price times units, so the same whole-number
+    -- threshold finds the minimum units when the unit price is fixed.
+    local units = minimumAsk(quote.result.investment, price, quote.commission)
+    if units > quote.quantity then return "Unreachable" end
+    return string.format("%.1f%% (%d/%d)", 100 * units / quote.quantity, units, quote.quantity)
+end
+
 function addon.Project(purchase, sale, quantity, commission, capital)
     local investment = capital or math.ceil(purchase * quantity - 0.0000001)
     local profit = addon.NetCopper(math.floor(sale) * quantity, commission) - investment

@@ -201,7 +201,7 @@ function addon.BuildSellingPage(page, auction, browse)
     local price = addon.CreateMoneyInput(quote, 241, 161)
     local vendorLine = addon.AuctionMetric(quote, 15, 196, 256, "Vendor proceeds")
     local proceeds = addon.AuctionMetric(quote, 284, 196, 255, "AH proceeds after cut")
-    local headers = { "Duration", "Deposit", "If sold\nvs vendor", "After expiry", "Break-even\nchance" }
+    local headers = { "Duration", "Deposit", "Better payout\nif sold", "After one expiry", "Break-even\nchance" }
     local columns = { 16, 92, 198, 315, 432 }
     local comparisons = {}
     local function comparisonCell(column, y, caption, font)
@@ -249,7 +249,7 @@ function addon.BuildSellingPage(page, auction, browse)
     hint:SetWidth(520)
     hint:SetJustifyH("LEFT")
     local selected, filtered, items, offset = nil, {}, {}, 0
-    local pricedOnly = false
+    local pricedOnly, auctionOnly = false, false
     local lowest, estimateBasis, higher, useHigher
     local openSell, marketButton, useLowest, sell, posting
     local blocked, continuation = {}, nil
@@ -293,8 +293,8 @@ function addon.BuildSellingPage(page, auction, browse)
         for index, row in ipairs(comparisons) do
             local deposit = location and depositFor(selected, location, index, units)
             row[2]:SetText(deposit and money(deposit) or "—")
-            row[3]:SetText(gain and money(gain) or "—")
-            row[4]:SetText(gain and deposit and money(gain - deposit) or "—")
+            row[3]:SetText(addon.PayoutDifference(gain, money, true))
+            row[4]:SetText(addon.PayoutDifference(gain and deposit and gain - deposit, money, true))
             row[5]:SetText(thresholdText(gain, deposit))
             durationButtons[index]:SetChecked(index == duration)
         end
@@ -308,6 +308,7 @@ function addon.BuildSellingPage(page, auction, browse)
     end
 
     local function pick(item, preserveDraft)
+        local followLowest = not preserveDraft or price:GetCopper() == lowest
         selected = item
         local snapshot = addon.GetSnapshot()
         local market = item and snapshot and snapshot.items[item.id]
@@ -354,8 +355,8 @@ function addon.BuildSellingPage(page, auction, browse)
         end
         if not preserveDraft then
             quantity:SetText(item and tostring(item.count) or "")
-            price:SetCopper(lowest)
         end
+        if followLowest then price:SetCopper(lowest) end
         hint:SetText(item and string.format("%d available in %d bag stack%s. Each click posts the shown quantity. Matching copies use the same unit price.",
             item.total, item.stacks, item.stacks == 1 and "" or "s") or "Choose an item to prepare its listing.")
         openSell:SetEnabled(item ~= nil)
@@ -414,6 +415,7 @@ function addon.BuildSellingPage(page, auction, browse)
         end
         return { key = selected.key, listIndex = listIndex, count = selected.count, bag = selected.bag, slot = selected.slot, id = selected.id, link = selected.link,
             guid = selected.guid, name = selected.name, location = location, units = units, price = unitPrice,
+            customPrice = unitPrice ~= lowest,
             deposit = deposit, duration = duration, durationName = durations[duration], commodity = commodity }
     end
 
@@ -472,20 +474,22 @@ function addon.BuildSellingPage(page, auction, browse)
         GameTooltip:SetHyperlink(item.link)
         local low, vendor, units, net, gain, basis = listingValues(item)
         local function detail(caption, value)
-            GameTooltip:AddDoubleLine(caption, value, 1, 0.82, 0.52, 1, 1, 1)
+            addon.CardValue(GameTooltip, caption, value)
         end
-        detail(basis and "Estimated ask / unit" or "Scanned AH low / unit", low and (low % 1 == 0 and money(low) or string.format("%.2fc", low)) or "Unavailable")
+        addon.CardSection(GameTooltip, "Your listing")
+        if gain then detail("At your price", gain > 0 and "|cff73ef7aAuction it|r" or "|cffff7965Vendor it|r") end
+        detail(basis and "Estimated ask / unit" or "Scanned AH low / unit", low and addon.CardMoney(low) or "Unavailable")
         if basis then GameTooltip:AddLine(basis) end
-        detail("Vendor / unit", vendor and money(vendor) or "Unavailable")
+        detail("Vendor / unit", vendor and addon.CardMoney(vendor) or "Unavailable")
         if units then
             local location = checkedLocation(item)
             local deposit = location and depositFor(item, location, duration, units)
-            GameTooltip:AddLine(string.format("Listing: %d units, %s", units, durations[duration]))
-            detail("Vendor proceeds", vendor and money(vendor * units) or "—")
-            detail("AH proceeds after cut", net and money(net) or "—")
-            detail("Deposit", deposit and money(deposit) or "—")
-            detail("If sold vs vendor", gain and money(gain) or "—")
-            detail("After one expiry, then sale", gain and deposit and money(gain - deposit) or "—")
+            detail("Quantity and duration", string.format("%d units, %s", units, durations[duration]))
+            detail("Vendor proceeds", vendor and addon.CardMoney(vendor * units) or "—")
+            detail("AH proceeds after cut", net and addon.CardMoney(net) or "—")
+            detail("Deposit", deposit and addon.CardMoney(deposit) or "—")
+            detail("If auction sells", addon.PayoutDifference(gain, addon.CardMoney))
+            detail("After one expiry, then sale", addon.PayoutDifference(gain and deposit and gain - deposit, addon.CardMoney))
             detail("Break-even chance", thresholdText(gain, deposit))
         end
         GameTooltip:Show()
@@ -503,8 +507,8 @@ function addon.BuildSellingPage(page, auction, browse)
                 local low, vendor, units, net, gain, basis = listingValues(item)
                 row.prices:SetText((basis and "Est. " or "AH ") .. (low and (low % 1 == 0 and money(low) or string.format("%.2fc", low)) or "—")
                     .. "   /   Vendor " .. (vendor and money(vendor) or "—") .. " per unit")
-                local delta = gain and ((gain > 0 and "+" or "") .. money(gain)) or "—"
-                row.summary:SetText(units and string.format("Post %d: %s net  •  %s vs vendor",
+                local delta = addon.PayoutDifference(gain, money)
+                row.summary:SetText(units and string.format("Post %d: %s net  •  %s",
                     units, net and money(net) or "—", delta) or "Enter a valid listing quantity")
                 row.selection:SetShown(selected == item)
             end
@@ -573,12 +577,14 @@ function addon.BuildSellingPage(page, auction, browse)
         local term = string.lower(strtrim(search:GetText()))
         local snapshot = addon.GetSnapshot()
         for _, item in ipairs(items) do
-            if (not pricedOnly or listingLow(snapshot, item))
+            local low = (pricedOnly or auctionOnly) and listingLow(snapshot, item)
+            if (not pricedOnly or low)
+                and (not auctionOnly or addon.ShouldAuctionAt(low, vendorUnitPrice(item), item.count))
                 and (term == "" or string.find(string.lower(item.name), term, 1, true) or term == tostring(item.id)) then
                 filtered[#filtered + 1] = item
             end
         end
-        if resetPage then
+        if resetPage or (auctionOnly and selected and not continuation) then
             local visible = false
             for _, item in ipairs(filtered) do
                 if selected and item.key == selected.key then visible = true; break end
@@ -602,7 +608,7 @@ function addon.BuildSellingPage(page, auction, browse)
             local completed = continuation
             continuation = nil
             pick(replacement)
-            price:SetCopper(completed.price)
+            if completed.customPrice then price:SetCopper(completed.price) end
             local batch = completed.units < completed.count and math.min(completed.units, replacement.count) or replacement.count
             quantity:SetText(tostring(batch))
             renderEstimate()
@@ -629,6 +635,11 @@ function addon.BuildSellingPage(page, auction, browse)
         self:SetText(pricedOnly and "Show every stack" or "Scanned prices only")
         filter(true)
     end)
+    button(bags, 162, 416, 150, "Auction only: Off", function(self)
+        auctionOnly = not auctionOnly
+        self:SetText(auctionOnly and "Auction only: On" or "Auction only: Off")
+        filter(true)
+    end)
     search:SetScript("OnTextChanged", function() filter(true) end)
     page:RegisterEvent("BAG_UPDATE_DELAYED")
     page:RegisterEvent("GET_ITEM_INFO_RECEIVED")
@@ -637,7 +648,7 @@ function addon.BuildSellingPage(page, auction, browse)
         if event == "BAG_UPDATE_DELAYED" then
             refresh()
         elseif event == "GET_ITEM_INFO_RECEIVED" then
-            render()
+            if auctionOnly then filter(false) else render() end
             if selected and selected.id == itemID then renderEstimate() end
         end
     end)
@@ -645,5 +656,9 @@ function addon.BuildSellingPage(page, auction, browse)
         refresh()
         if not selected and filtered[1] then pick(filtered[1]); render() end
     end)
+    page.FindBagItem = function(id)
+        search:SetText(tostring(id))
+        filter(true)
+    end
     page.RefreshSnapshot = refresh
 end

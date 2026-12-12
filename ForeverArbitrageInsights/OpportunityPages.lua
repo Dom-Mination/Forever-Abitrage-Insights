@@ -18,15 +18,93 @@ end
 
 local cash = addon.FormatCopper
 
-function addon.BuildOpportunityPage(page, crafting, onQuote, vendorPage)
+local function buildCommonVendors(page)
+    local panel = addon.AuctionPanel(page, 18, 18, 1164, 500, "Common vendor flips")
+    panel:SetFrameLevel((page:GetFrameLevel() or 0)+35)
+    panel:EnableMouse(true)
+    local background = panel:CreateTexture(nil, "BACKGROUND", nil, 1)
+    background:SetAllPoints()
+    background:SetColorTexture(0.08, 0.06, 0.04, 1)
+    panel:Hide()
+    local note = line(panel, "GameFontHighlight", 16, 48)
+    local search = CreateFrame("EditBox", nil, panel, "InputBoxTemplate")
+    search:SetPoint("TOPLEFT", 78, -78)
+    search:SetSize(250, 24)
+    search:SetAutoFocus(false)
+    search:SetScript("OnEscapePressed", search.ClearFocus)
+    line(panel, "GameFontNormal", 16, 84, "Filter")
+    local columns = {16, 370, 530, 680, 850}
+    for i, title in ipairs({"Item", "Scans below vendor", "Purchase records", "Last seen", "Vendor per unit"}) do
+        line(panel, "GameFontNormal", columns[i], 121, title)
+    end
+    local all, matches, rows, offset = {}, {}, {}, 0
+    local prev, nextPage, position
+    local function render()
+        for i, row in ipairs(rows) do
+            local item = matches[offset+i]
+            row.action:SetShown(item ~= nil)
+            row.item = item
+            local values = item and {item.name, item.scans, item.buys, date("%m/%d %H:%M", item.last), addon.CardMoney(item.vendor)} or {}
+            for j, cell in ipairs(row.cells) do cell:SetText(values[j] or "") end
+        end
+        prev:SetEnabled(offset > 0)
+        nextPage:SetEnabled(offset+#rows < #matches)
+        position:SetText(#matches > 0 and string.format("%d–%d of %d", offset+1, math.min(offset+#rows,#matches), #matches)
+            or #all > 0 and "No matching items" or "No repeat items recorded yet")
+    end
+    for i=1,10 do
+        local y = 155+(i-1)*28
+        local row = {cells={}}
+        for j,x in ipairs(columns) do
+            local cell = line(panel, "GameFontHighlight", x, y)
+            cell:SetWidth((columns[j+1] or 1015)-x-8)
+            cell:SetJustifyH("LEFT")
+            cell:SetWordWrap(false)
+            row.cells[j] = cell
+        end
+        row.action = button(panel, 1015, y-5, 132, "Search live", function()
+            local item = row.item
+            if item then
+                local ok, reason = addon.OpenLiveBuy(item.id, item.name, false, true)
+                if not ok then note:SetText(reason) end
+            end
+        end)
+        rows[i] = row
+    end
+    prev = button(panel, 16, 450, 94, "Previous", function() offset=offset-#rows; render() end)
+    nextPage = button(panel, 116, 450, 94, "Next", function() offset=offset+#rows; render() end)
+    position = line(panel, "GameFontHighlight", 225, 457)
+    local function filter()
+        local term = string.lower(strtrim(search:GetText()))
+        matches, offset = {}, 0
+        for _, item in ipairs(all) do
+            if string.find(string.lower(item.name),term,1,true) or tostring(item.id)==term then matches[#matches+1]=item end
+        end
+        render()
+    end
+    search:SetScript("OnTextChanged", filter)
+    local function refresh()
+        all = addon.CommonVendorItems()
+        note:SetText("Seen below vendor in 2+ scans or purchase records. Check live listings for a buyout below the vendor price.")
+        filter()
+    end
+    panel:SetScript("OnShow", refresh)
+    button(panel, 990, 12, 157, "Back to vendor flips", function() panel:Hide() end)
+    button(page, 768, 474, 185, "Common vendor flips", function() panel:Show() end)
+    return function() if panel:IsVisible() then refresh() end end
+end
+
+function addon.BuildOpportunityPage(page, crafting, onQuote, vendorPage, openChart)
+    local refreshCommon = vendorPage and buildCommonVendors(page)
     local openBuyer = vendorPage and addon.BuildVendorBuyer(page)
     local totalCard = addon.AuctionMetric(page, 18, 19, 297, crafting and "Known recipes" or vendorPage and "AH to vendor" or "AH flips")
     local readyCard = addon.AuctionMetric(page, 326, 19, 300, crafting and "Profitable at scan prices" or vendorPage and "Vendor to AH" or "Recovery bets")
     local bestCard = addon.AuctionMetric(page, 637, 19, 545, "Best projected profit in view")
     local status = line(page, "GameFontHighlightSmall", 28, 103)
-    local columns = { 28, 405, 580, 765, 930, 1064 }
+    local columns = openChart and {28, 270, 553, 675, 797, 886, 1064} or { 28, 405, 580, 765, 930, 1064 }
     local tableBody = addon.AuctionList(page, 123, 454, columns, 29, 10, 1164)
-    local headings = { crafting and "Known recipe" or "Item", crafting and "Market / qty" or "Sell qty", "Investment", "Profit", "ROI", "Analyze" }
+    local headings = { crafting and "Known recipe" or "Item", crafting and "Market / qty" or openChart and "Buy qty / Sales evidence / Nearby supply" or "Sell qty", "Investment", openChart and "Profit if sold" or "Profit", "ROI", "Analyze" }
+    if openChart then table.insert(headings, 6, "Break-even sold") end
     local rows, quotes, filtered, offset, sortKey = {}, {}, {}, 0, "profit"
     if crafting then sortKey = "market" end
     local descending = true
@@ -57,12 +135,18 @@ function addon.BuildOpportunityPage(page, crafting, onQuote, vendorPage)
                 row.buy:SetShown(vendor)
                 row.singles:SetShown(vendor and quote.nonStackable == true)
             end
+            if row.chart then row.chart:SetShown(quote ~= nil and quote.output ~= nil) end
             if row.inspect then row.inspect:SetShown(quote ~= nil) end
             if quote then
                 row.art(quote.output, nil, true)
                 row.cells[1]:SetText(quote.name)
                 local result = quote.result
                 row.cells[2]:SetText(result and (quote.market and (quote.market.label .. " / " .. quote.quantity) or quote.quantity) or "")
+                local evidence = quote.evidence
+                if openChart and evidence and evidence.competingUnits then
+                    local sales = evidence.soldUnits == 0 and "No sales logged" or (evidence.soldUnits .. " sold")
+                    row.cells[2]:SetText(string.format("%d  /  %s  /  %d listed", quote.quantity, sales, evidence.competingUnits))
+                end
                 local investment = result and result.investment or quote.investment
                 row.cells[3]:SetText(investment and (cash(investment) .. (not result and " / craft" or "")) or "")
                 row.cells[4]:SetText(result and cash(result.profit) or quote.issue)
@@ -71,6 +155,7 @@ function addon.BuildOpportunityPage(page, crafting, onQuote, vendorPage)
                 else
                     row.cells[4]:SetTextColor(1, 1, 1)
                 end
+                if row.cells[6] then row.cells[6]:SetText(addon.FlipBreakEvenText(quote)) end
                 row.cells[5]:SetText(result and (result.roi and string.format("%.2f%%", result.roi) or "N/A") or "")
                 row.open:SetShown(result ~= nil or (quote.output ~= nil and addon.OpenMarketItem ~= nil))
                 row.open:SetText(result and "Details" or "Market")
@@ -175,7 +260,7 @@ function addon.BuildOpportunityPage(page, crafting, onQuote, vendorPage)
     for index = 1, 10 do
         local row = { cells = {} }
         local y = 160 + (index - 1) * 29
-        for column = 1, 5 do
+        for column = 1, #headings - 1 do
             local x = columns[column] + (column == 1 and 25 or 0)
             local cell = line(tableBody, "GameFontHighlight", x, y)
             cell:SetWidth(vendorPage and column == 5 and 39 or columns[column + 1] - x - 10)
@@ -189,10 +274,18 @@ function addon.BuildOpportunityPage(page, crafting, onQuote, vendorPage)
             if not quote then return end
             if mouseButton ~= "RightButton" and quote.result then
                 onQuote(quote)
+            elseif quote.output and openChart then
+                openChart(quote.output, quote)
             elseif quote.output and addon.OpenMarketItem then
                 addon.OpenMarketItem(quote.output)
             end
         end)
+        if openChart then
+            row.open:SetWidth(64)
+            row.chart = button(tableBody, 1115, y - 5, 68, "Chart", function()
+                if row.quote then openChart(row.quote.output, row.quote) end
+            end)
+        end
         if vendorPage then
             row.singles = button(tableBody, 971, y - 5, 74, "Buy singles", function()
                 if row.quote and row.quote.vendor then openBuyer(row.quote, true) end
@@ -207,36 +300,38 @@ function addon.BuildOpportunityPage(page, crafting, onQuote, vendorPage)
             local quote = row.quote
             if not quote or not GameTooltip then return end
             GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
-            if not crafting and quote.output then
+            if quote.output then
                 GameTooltip:SetHyperlink(quote.outputLink or ("item:" .. quote.output))
             else
                 GameTooltip:SetText(quote.name)
             end
-            if not crafting then
-                local history = addon.LastTradeOutcome(quote.output, quote.vendor == true)
-                if history then GameTooltip:AddLine(history, 1, 0.83, 0.52, true) end
-            end
-            if quote.profession then GameTooltip:AddLine(quote.profession) end
+            addon.CardSection(GameTooltip, crafting and "Crafting estimate" or quote.vendor and "Vendor flip" or "Trade estimate")
+            local function value(label, amount) addon.CardValue(GameTooltip, label, amount) end
+            if quote.profession then value("Profession", quote.profession) end
             if quote.issue then GameTooltip:AddLine(quote.issue, 1, 0.82, 0.52, true) end
             if quote.result then
-                GameTooltip:AddLine("Investment: " .. cash(quote.result.investment), 1, 1, 1)
-                GameTooltip:AddLine("Modeled profit: " .. cash(quote.result.profit), 1, 1, 1)
+                value("Cost for " .. quote.quantity .. " units", addon.CardMoney(quote.result.investment))
+                value("Target per unit", addon.CardMoney(quote.sale))
+                value("Profit if sold", addon.CardMoney(quote.result.profit))
+                if openChart then value("Must sell to break even", addon.FlipBreakEvenText(quote)) end
             end
-            if self == row.open and quote.result and quote.output then GameTooltip:AddLine("Right-click for market depth.", 0.8, 0.8, 0.8) end
-            if quote.evidence and quote.evidence.kind == "undercut" then
-                GameTooltip:AddLine(string.format("Buy %d units for %s. Relist at %s each.",
-                    quote.quantity, cash(quote.result.investment), cash(quote.sale)), 1, 0.82, 0.52)
-                GameTooltip:AddLine(string.format("%d competing units within 5%% of %s.",
-                    quote.evidence.listedUnits, cash(quote.evidence.nextAsk)), 1, 1, 1)
-                GameTooltip:AddLine("Lost deposits of " .. cash(quote.result.profit) .. " erase the projected gain.", 1, 1, 1)
+            local evidence = quote.evidence
+            if evidence and evidence.competingUnits then
+                value("Competing units near target", tostring(evidence.competingUnits))
+                value("Units sold at target or higher (72h)", tostring(evidence.soldUnits or 0))
             end
-            if quote.evidence and quote.evidence.soldUnits then
-                GameTooltip:AddLine(string.format("Your last 72 hours: %d units sold at this price or better. Plan: %d units.",
-                    quote.evidence.soldUnits, quote.quantity), 0.65, 0.9, 0.65)
+            if evidence and evidence.kind == "undercut" then
+                value("Next ask after buying", addon.CardMoney(evidence.nextAsk))
+                value("Units within 5% of next ask", tostring(evidence.listedUnits))
+                value("Deposit losses that erase profit", addon.CardMoney(quote.result.profit))
             end
-            if quote.supportListings then
-                GameTooltip:AddLine(string.format("Resale price supported by %d scans and %d nearby units.",
-                    quote.observations, quote.supportUnits), 1, 1, 1)
+            if quote.supportListings then value("Prior scans", tostring(quote.observations)) end
+            if not crafting then
+                local history = addon.LastTradeOutcome(quote.output, quote.vendor == true)
+                if history then GameTooltip:AddLine(history, 0.76, 0.79, 0.82, true) end
+            end
+            if self == row.open and quote.result and quote.output then
+                GameTooltip:AddLine("Right-click for market depth.", 0.67, 0.69, 0.72)
             end
             GameTooltip:Show()
         end
@@ -286,13 +381,14 @@ function addon.BuildOpportunityPage(page, crafting, onQuote, vendorPage)
         sort()
     end)
 
-    materialButton = button(page, 406, 506, 300, "Market: All", function()
+    materialButton = button(page, not crafting and not vendorPage and 740 or 406, not crafting and not vendorPage and 474 or 506, 300, "Market: All", function()
         material = addon.NextMarketCategory(material)
         sort()
     end)
     search:SetScript("OnTextChanged", sort)
     local generation = 0
     local function refresh()
+        if refreshCommon then refreshCommon() end
         if not crafting then addon.RememberBagItemNames() end
         local snapshot = addon.GetSnapshot()
         local assumptions = addon.Assumptions()
@@ -365,8 +461,7 @@ function addon.BuildOpportunityPage(page, crafting, onQuote, vendorPage)
                         end
                         status:SetText("AH to vendor pays the NPC sell value. Vendor to AH requires an auction sale.")
                     else
-                        status:SetText(string.format("%d AH flips  •  %d recovery bets  •  %d above unit limit",
-                            flips, recovery, above))
+                        status:SetText("Candidates • Sales are logged units at target or higher in 72h. Nearby supply is competition.")
                     end
                     sort()
                 end

@@ -110,10 +110,28 @@ function addon.ShowBagPlay()
     openPage(5)
 end
 
+local blockMonitor = CreateFrame("Frame")
+blockMonitor:RegisterEvent("ADDON_ACTION_BLOCKED")
+blockMonitor:RegisterEvent("ADDON_ACTION_FORBIDDEN")
+blockMonitor:SetScript("OnEvent", function(_, event, source, action)
+    if source == "ForeverArbitrageInsights" then
+        addon.Database().lastBlockedAction = {
+            event = event, action = tostring(action or "unknown"), timestamp = time()
+        }
+    end
+end)
+
 SLASH_FOREVERARBITRAGEINSIGHTS1 = "/fai"
 SlashCmdList.FOREVERARBITRAGEINSIGHTS = function(message)
+    local command = strtrim(type(message) == "string" and message or ""):lower()
+    if command == "blocked" then
+        local last = addon.Database().lastBlockedAction
+        print(last and string.format("FAI: %s • %s • %s", date("%m/%d %H:%M:%S", last.timestamp), last.event, last.action)
+            or "FAI has not recorded a blocked action yet.")
+        return
+    end
     ensureWindow()
-    if strtrim(type(message) == "string" and message or ""):lower() == "guide" then
+    if command == "guide" then
         openPage(6)
         return
     end

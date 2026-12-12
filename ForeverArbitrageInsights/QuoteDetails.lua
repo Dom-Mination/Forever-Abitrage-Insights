@@ -311,7 +311,7 @@ function addon.BuildEvidencePanel(page)
             elseif evidence and evidence.kind == "flip" then
                 lines[#lines + 1] = string.format("Earlier low asks cap resale at %s (%d scans).",
                     money(evidence.historyCap), evidence.observations)
-                lines[#lines + 1] = string.format("Nearby asks cover %d units across %d listings. Sales volume is unknown.",
+                lines[#lines + 1] = string.format("Nearby asks include at least %d competing units across %d listings.",
                     evidence.listedUnits, evidence.listingCount)
             elseif evidence and evidence.kind == "recovery" then
                 lines[#lines + 1] = string.format("Speculative recovery to an earlier price. Reference %s from %d scans.",

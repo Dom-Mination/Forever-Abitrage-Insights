@@ -14,7 +14,8 @@ function addon.SaveTradePlan(quote, sale, scenario, inputs)
         name = quote.name, result = result, inputs = inputs, quantity = quote.quantity, sale = sale,
         timestamp = time(), snapshot = quote.timestamp, market = addon.MarketName(), itemID = quote.output,
         quote = quote.sourceQuote,
-        route = quote.sourceQuote and (quote.sourceQuote.vendor and "vendor" or quote.sourceQuote.merchantResale and "merchant"
+        character = UnitGUID("player"),
+        route = quote.sourceQuote and (quote.sourceQuote.recovery and "recovery" or quote.sourceQuote.vendor and "vendor" or quote.sourceQuote.merchantResale and "merchant"
             or quote.sourceQuote.recipe and "craft" or "auction") or "manual",
     })
     return true
@@ -39,6 +40,34 @@ function addon.RecordTradePurchase(entry, units, copper)
         or not copper or copper < 0 or copper % 1 ~= 0 then return false end
     entry.trade = { quantity = units, cost = copper, timestamp = time(), events = {} }
     return true
+end
+
+function addon.RecordRecoveryPurchase(quote, units, cost)
+    local entry = {name=quote.name, itemID=quote.output, market=addon.MarketName(), character=UnitGUID("player"),
+        route="recovery", sale=quote.sale, snapshot=quote.timestamp, timestamp=time(), quantity=units}
+    if not cost or cost <= 0 or not addon.RecordTradePurchase(entry, units, cost) then return false end
+    entry.result = addon.Project(cost/units, entry.sale, units, quote.commission, cost)
+    table.insert(plans(), 1, entry)
+    return true
+end
+
+function addon.RecoveryHoldings(snapshot)
+    local rows = {}
+    for _, entry in ipairs(plans()) do
+        if (entry.route == "recovery" or entry.quote and entry.quote.recovery) and entry.trade
+            and entry.market == addon.MarketName() and (not entry.character or entry.character == UnitGUID("player")) then
+            local units, cost, realized = addon.TradeBalance(entry.trade)
+            if units > 0 then
+                local ask = snapshot and addon.LowestScannedAsk(snapshot, entry.itemID)
+                local net = ask and addon.NetCopper(math.floor(ask)*units, addon.Assumptions().commission)
+                local ready = net and ask >= entry.sale and net > cost and net-cost+realized > 0
+                    and snapshot.timestamp >= entry.trade.timestamp and time()-snapshot.timestamp <= 3600
+                rows[#rows+1] = {holding=entry, name=entry.name, output=entry.itemID, quantity=units,
+                    sale=entry.sale, purchase=entry.trade.cost/entry.trade.quantity, ask=ask, ready=ready}
+            end
+        end
+    end
+    return rows
 end
 
 function addon.RecordTradeEvent(entry, units, copper)
@@ -231,7 +260,7 @@ function addon.BuildPortfolio(page, openScenario)
                         or (pnl < 0 and "Loss" or pnl > 0 and "Win" or "Break-even"))
                     local icon = entry.review == "Success" and "|TInterface\\RaidFrame\\ReadyCheck-Ready:14|t "
                         or entry.review == "Failure" and "|TInterface\\RaidFrame\\ReadyCheck-NotReady:14|t " or ""
-                    local route = ({vendor="AH to vendor",merchant="Vendor to AH",craft="Craft",auction="AH flip",manual="Manual"})[entry.route]
+                    local route = ({recovery="Recovery",vendor="AH to vendor",merchant="Vendor to AH",craft="Craft",auction="AH flip",manual="Manual"})[entry.route]
                     values = {entry.name .. (route and " · "..route or ""), icon..verdict, remain, money(entry.trade.cost), money(pnl)}
                 else
                     values = { entry.name, "Planned", entry.quantity, money(entry.result.investment),

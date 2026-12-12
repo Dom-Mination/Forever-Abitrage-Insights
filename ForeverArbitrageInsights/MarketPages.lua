@@ -315,7 +315,7 @@ local function historyPanel(page)
     end
 end
 
-function addon.BuildMarketExplorer(page, showScan)
+function addon.BuildMarketExplorer(page, showScan, onItemSelected)
     local rail = addon.AuctionPanel(page, 18, 18, 220, 500, "Find an item")
     local search = CreateFrame("EditBox", nil, rail, "InputBoxTemplate")
     search:SetPoint("TOPLEFT", 16, -45)
@@ -365,6 +365,7 @@ function addon.BuildMarketExplorer(page, showScan)
         count:SetText(#matches > 0 and string.format("%d–%d of %d",offset+1,math.min(offset+#rows,#matches),#matches) or "No matches")
     end
     local function selectItem(id)
+        if onItemSelected then onItemSelected(id) end
         selected = id
         local item = snapshot and id and snapshot.items[id]
         local tiers = item and addon.PriceTiers(item) or {}

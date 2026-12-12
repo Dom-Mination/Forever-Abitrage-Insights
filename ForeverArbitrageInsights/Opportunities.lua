@@ -270,7 +270,7 @@ local function flipQuote(snapshot, id, assumptions, budget, ceiling, observation
     return best
 end
 
-local function undercutQuote(item, id, timestamp, tiers, assumptions, budget, includeOverLimit, bagSales)
+local function undercutQuote(item, id, timestamp, tiers, assumptions, budget, includeOverLimit, bagSales, discovery)
     local units, cost, best = 0, 0, nil
     for index = 1, #tiers - 1 do
         local tier = tiers[index]
@@ -293,7 +293,7 @@ local function undercutQuote(item, id, timestamp, tiers, assumptions, budget, in
                 local result = addon.Project(cost / units, sale, units, assumptions.commission, cost)
                 local over = units > assumptions.quantity
                 local sold = recentSoldUnits(id, sale, assumptions.commission, bagSales)
-                if sold >= units and result.profit > 0 and result.profit >= (assumptions.minimumProfit or 0)
+                if (discovery or sold >= units) and result.profit > 0 and result.profit >= (assumptions.minimumProfit or 0)
                     and result.roi >= assumptions.minimumROI and (not best or
                     (best.overLimit == over and result.profit > best.result.profit)) then
                     local name = addon.ResolveMarketItemName(id, item.name) or ("Item #" .. id)
@@ -308,6 +308,60 @@ local function undercutQuote(item, id, timestamp, tiers, assumptions, budget, in
     return best
 end
 
+local function describeFlipDepth(quote, sales)
+    local evidence = quote.evidence
+    if evidence.soldUnits == nil then
+        evidence.soldUnits = recentSoldUnits(quote.output, quote.sale, quote.commission, sales)
+    end
+    local nearby = 0
+    for index = quote.buyThrough + 1, #quote.tiers do
+        local tier = quote.tiers[index]
+        if tier.buyout / tier.size > quote.sale * 1.10 then break end
+        nearby = nearby + tier.size * tier.listings
+    end
+    evidence.competingUnits = nearby
+end
+
+function addon.DiscountCandidate(item, id, timestamp, tiers, band, assumptions, budget, sales)
+    local low = tiers[1].buyout / tiers[1].size
+    if band.q1 < low * 1.2 then return end
+    local quote = undercutQuote(item, id, timestamp, tiers, assumptions, budget, true, sales, true)
+    if quote and quote.evidence.nextAsk <= band.q1 * 1.05 then
+        describeFlipDepth(quote, sales)
+        quote.band, quote.low = band, low
+        return quote
+    end
+end
+
+function addon.DowntrendCandidate(item, id, timestamp, tiers, band, days, settings, budget)
+    local points, prices = {}, {}
+    for _, day in ipairs(days) do
+        local ask = day.asks and day.asks[id]
+        local price = day.prices and day.prices[id] or ask and ask.spread and ask.spread.median
+        if price then
+            points[#points+1] = {value=price, timestamp=day.day * 86400}
+            prices[#prices+1] = price
+        end
+    end
+    local count = #points
+    if count < 2 or points[count-1].value <= points[count].value or points[count].value <= band.median then return end
+    table.sort(prices)
+    local reference = (prices[math.floor((count+1)/2)] + prices[math.ceil((count+1)/2)]) / 2
+    if band.median > reference * 0.9 then return end
+    local tier = tiers[1]
+    local lots = math.min(tier.listings, math.floor(budget / tier.buyout), math.floor(settings.quantity / tier.size),
+        math.floor(item.units * (settings.participation or 100) / 100 / tier.size))
+    if lots < 1 then return end
+    local target = math.floor(reference * (1 - (settings.priceRisk or 0)/100))
+    local units, cost = lots*tier.size, lots*tier.buyout
+    local result = addon.Project(cost/units, target, units, settings.commission, cost)
+    if result.profit <= 0 or result.profit < (settings.minimumProfit or 0) or result.roi < settings.minimumROI then return end
+    points[#points+1] = {value=band.median, timestamp=timestamp}
+    return {name=addon.ResolveMarketItemName(id,item.name) or ("Item #" .. id), output=id, outputLink=item.link,
+        timestamp=timestamp, sale=target, quantity=units, purchase=cost/units, result=result, recovery=true,
+        commission=settings.commission, points=points, rangeLow=prices[1], rangeHigh=prices[count], drop=1-band.median/reference}
+end
+
 function addon.FlippingQuotes(snapshot, assumptions, budget, history, includeOverLimit, bagSales)
     bagSales = bagSales or (addon.RecentBagSales and addon.RecentBagSales()) or {}
     local quotes = {}
@@ -319,8 +373,12 @@ function addon.FlippingQuotes(snapshot, assumptions, budget, history, includeOve
             local gap = undercutQuote(item, id, snapshot.timestamp, tiers, assumptions, budget, includeOverLimit, bagSales)
             local ceiling, observations = historicalResaleCeiling(history or {}, id)
             local regular = ceiling and flipQuote(snapshot, id, assumptions, budget, ceiling, observations, tiers, bagSales)
-            if gap then quotes[#quotes + 1] = gap end
+            if gap then
+                describeFlipDepth(gap, bagSales)
+                quotes[#quotes + 1] = gap
+            end
             if regular and (not gap or regular.buyThrough ~= gap.buyThrough or gap.overLimit) then
+                describeFlipDepth(regular, bagSales)
                 quotes[#quotes + 1] = regular
             end
         end
