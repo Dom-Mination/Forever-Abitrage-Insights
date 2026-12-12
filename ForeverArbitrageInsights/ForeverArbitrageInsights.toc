@@ -1,7 +1,7 @@
 ## Interface: 16001
 ## Title: Forever Arbitrage Insights
 ## Notes: Auction House intelligence and investment simulation
-## Version: 0.2.66
+## Version: 0.2.67
 ## SavedVariables: ForeverArbitrageInsightsDB
 
 Profitability.lua
