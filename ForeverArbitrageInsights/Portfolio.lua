@@ -231,6 +231,7 @@ function addon.BuildPortfolio(page, openScenario)
     refresh = function()
         local realized, capital, losses = 0, 0, 0
         shown = {}
+        local selectionMatches = false
         local market = addon.MarketName()
         for _, entry in ipairs(plans()) do
             if entry.market == market then
@@ -239,11 +240,16 @@ function addon.BuildPortfolio(page, openScenario)
                 if trade then
                     local remain, basis, pnl, deposits = addon.TradeBalance(trade)
                     realized, capital, losses = realized + pnl, capital + basis, losses + deposits
-                    state = remain > 0 and "Open" or "Closed"
+                    local reviewed = entry.review == "Success" or entry.review == "Failure"
+                    state = remain > 0 and not reviewed and "Open" or "Closed"
                 end
-                if filterMode == "All" or state == filterMode or (filterMode == "Profitable" and trade and select(3, addon.TradeBalance(trade)) > 0) then shown[#shown + 1] = entry end
+                if filterMode == "All" or state == filterMode or (filterMode == "Profitable" and trade and select(3, addon.TradeBalance(trade)) > 0) then
+                    shown[#shown + 1] = entry
+                    if entry == selected then selectionMatches = true end
+                end
             end
         end
+        if selected and not selectionMatches then loadSelection(nil) end
         cards[1]:SetText(money(realized))
         cards[1]:SetTextColor(1, realized < 0 and 0.45 or 1, realized < 0 and 0.4 or 1)
         cards[2]:SetText(money(capital))

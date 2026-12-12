@@ -58,7 +58,7 @@ Buy every listing below the next price you hope to sell at. The investment inclu
 A picture of listed prices in one scan. The wick spans the cheapest to the highest ask. The body covers the middle half of listed units, and the gold mark shows the median.
 
 ## Cash break-even / cash recovery
-In Flipping, Break-even sold shows the percentage and units needed at the modeled relist price after the AH cut, before lost deposits. A higher percentage leaves less room for unsold items. In Calculator, cash break-even shows how many units must sell to earn back the batch's purchase cost and modeled lost deposits. If it says 14 of 20, the first 14 sales cover that outlay at the chosen price.
+In Flipping, Break-even sold shows the percentage and units needed at the modeled relist price after the AH cut, before lost deposits. A higher percentage leaves less room for unsold items. Click the Break-even sold column to sort highest first. Click again for lowest first. In Calculator, cash break-even shows how many units must sell to earn back the batch's purchase cost and modeled lost deposits. If it says 14 of 20, the first 14 sales cover that outlay at the chosen price.
 
 ## Cash change after sales / cash net
 Sale proceeds after the AH cut, less purchase costs and deposits lost. Items still sitting in your bags contribute no cash yet.

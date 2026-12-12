@@ -536,6 +536,7 @@ local function processBatch(scan)
     rememberWatchedHistory(market, scan)
     finish(string.format("Scan complete. Cached %d buyout listings across %d items. Skipped %d records.",
         scan.accepted, #scan.ids, scan.total - scan.accepted), "Scan completed.")
+    if addon.RefreshBackpackSum then addon.RefreshBackpackSum() end
     if addon.OnSnapshotChanged then C_Timer.After(0, addon.OnSnapshotChanged) end
 end
 

@@ -29,6 +29,31 @@ function addon.ReadBagAssets()
     return inventory
 end
 
+local function bagSaleValue(item, ah)
+    local vendor = item.vendor and item.vendor * item.units
+    local afterAH = ah and (item.tradable == item.units and ah
+        or (item.vendor and ah + item.vendor * (item.units - item.tradable)))
+    return math.max(afterAH or 0, vendor or 0), vendor, afterAH
+end
+
+local function auctionPayout(low, discount, units, commission)
+    return addon.NetCopper(math.floor(low * discount) * units, commission)
+end
+
+function addon.BackpackSaleEstimate()
+    local snapshot, settings = addon.GetSnapshot(), addon.Assumptions()
+    local discount = 1 - (settings.priceRisk or 0) / 100
+    local total, occupied = 0, false
+    for id, item in pairs(addon.ReadBagAssets()) do
+        occupied = true
+        local low = snapshot and item.tradable > 0 and addon.HasComparableAuctionVariants(id)
+            and addon.LowestScannedAsk(snapshot, id)
+        local ah = low and auctionPayout(low, discount, item.tradable, settings.commission)
+        total = total + bagSaleValue(item, ah)
+    end
+    if total > 0 or not occupied then return total end
+end
+
 function addon.BagOpportunities(inventory, snapshot, recipes, assumptions, budget, merchants)
     local sales, crafts, prices = {}, {}, {}
     local market = snapshot and snapshot.items or {}
@@ -46,7 +71,7 @@ function addon.BagOpportunities(inventory, snapshot, recipes, assumptions, budge
     local function auctionValue(id, units)
         if units <= 0 or not addon.HasComparableAuctionVariants(id) then return end
         local tier = tiers(id)[1]
-        if tier then return addon.NetCopper(math.floor(tier.buyout / tier.size * discount) * units, commission) end
+        if tier then return auctionPayout(tier.buyout / tier.size, discount, units, commission) end
     end
 
     local function rawValue(id, owned, units)
@@ -64,10 +89,7 @@ function addon.BagOpportunities(inventory, snapshot, recipes, assumptions, budge
 
     for id, item in pairs(inventory) do
         local ah = auctionValue(id, item.tradable)
-        local vendor = item.vendor and item.vendor * item.units
-        local afterAH = ah and (item.tradable == item.units and ah
-            or (item.vendor and ah + item.vendor * (item.units - item.tradable)))
-        local value = math.max(afterAH or 0, vendor or 0)
+        local value, vendor, afterAH = bagSaleValue(item, ah)
         if value > 0 then
             sales[#sales + 1] = { id = id, name = item.name, link = item.link, icon = item.icon, units = item.units,
                 spend = 0, payout = value, ah = afterAH, vendor = vendor,

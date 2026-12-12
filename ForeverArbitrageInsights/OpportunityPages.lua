@@ -18,13 +18,8 @@ end
 
 local cash = addon.FormatCopper
 
-local function buildCommonVendors(page)
+local function buildCommonVendors(page, listings)
     local panel = addon.AuctionPanel(page, 18, 18, 1164, 500, "Common vendor flips")
-    panel:SetFrameLevel((page:GetFrameLevel() or 0)+35)
-    panel:EnableMouse(true)
-    local background = panel:CreateTexture(nil, "BACKGROUND", nil, 1)
-    background:SetAllPoints()
-    background:SetColorTexture(0.08, 0.06, 0.04, 1)
     panel:Hide()
     local note = line(panel, "GameFontHighlight", 16, 48)
     local search = CreateFrame("EditBox", nil, panel, "InputBoxTemplate")
@@ -88,15 +83,28 @@ local function buildCommonVendors(page)
         note:SetText("Seen below vendor in 2+ scans or purchase records. Check live listings for a buyout below the vendor price.")
         filter()
     end
-    panel:SetScript("OnShow", refresh)
-    button(panel, 990, 12, 157, "Back to vendor flips", function() panel:Hide() end)
-    button(page, 768, 474, 185, "Common vendor flips", function() panel:Show() end)
+    button(panel, 982, 450, 165, "Back to vendor flips", function()
+        search:ClearFocus()
+        panel:Hide()
+        listings:Show()
+    end)
+    button(listings, 768, 474, 185, "Common vendor flips", function()
+        listings:Hide()
+        panel:Show()
+        refresh()
+    end)
     return function() if panel:IsVisible() then refresh() end end
 end
 
 function addon.BuildOpportunityPage(page, crafting, onQuote, vendorPage, openChart)
-    local refreshCommon = vendorPage and buildCommonVendors(page)
-    local openBuyer = vendorPage and addon.BuildVendorBuyer(page)
+    local tab = page
+    local refreshCommon
+    if vendorPage then
+        page = CreateFrame("Frame", nil, tab)
+        page:SetAllPoints()
+        refreshCommon = buildCommonVendors(tab, page)
+    end
+    local openBuyer = vendorPage and addon.BuildVendorBuyer(tab)
     local totalCard = addon.AuctionMetric(page, 18, 19, 297, crafting and "Known recipes" or vendorPage and "AH to vendor" or "AH flips")
     local readyCard = addon.AuctionMetric(page, 326, 19, 300, crafting and "Profitable at scan prices" or vendorPage and "Vendor to AH" or "Recovery bets")
     local bestCard = addon.AuctionMetric(page, 637, 19, 545, "Best projected profit in view")
@@ -189,6 +197,7 @@ function addon.BuildOpportunityPage(page, crafting, onQuote, vendorPage, openCha
             local fitsMaterial = material == "All" or addon.MarketCategory(quote.output) == material
             if passes and fitsGroup and fitsMaterial
                 and (term == "" or string.find(string.lower(label), term, 1, true)) then
+                if sortKey == "breakEvenSold" then quote.result.breakEvenSold = addon.FlipBreakEvenPercent(quote) end
                 filtered[#filtered + 1] = quote
             end
         end
@@ -237,6 +246,7 @@ function addon.BuildOpportunityPage(page, crafting, onQuote, vendorPage, openCha
 
     for index, caption in ipairs(headings) do
         local key = crafting and index == 2 and "market" or index == 3 and "investment" or index == 4 and "profit" or index == 5 and "roi"
+            or openChart and index == 6 and "breakEvenSold"
         if key then
             local control = button(tableBody, columns[index] - 6, 127, math.min(105, columns[index + 1] - columns[index] - 4), caption, function()
                 descending = sortKey ~= key or not descending
@@ -470,9 +480,9 @@ function addon.BuildOpportunityPage(page, crafting, onQuote, vendorPage, openCha
         end
         sort()
     end
-    page:SetScript("OnShow", refresh)
-    page.RefreshSnapshot = refresh
-    page:HookScript("OnHide", function() generation = generation + 1 end)
+    tab:SetScript("OnShow", refresh)
+    tab.RefreshSnapshot = refresh
+    tab:HookScript("OnHide", function() generation = generation + 1 end)
 
 end
 
@@ -587,6 +597,7 @@ function addon.BuildSettings(page)
         settings.autoScan = autoScan
         settings.auctionScale = auctionScale
         if addon.ApplyAuctionScale then addon.ApplyAuctionScale() end
+        if addon.RefreshBackpackSum then addon.RefreshBackpackSum() end
         status:SetText("Saved. New opportunity quotes and tooltips use these settings.")
     end)
     load(settings)
