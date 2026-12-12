@@ -1,0 +1,6 @@
+package-as: ForeverArbitrageInsights
+ignore:
+  - ForeverArbitrageInsights
+  - tools
+  - tests
+  - releases
