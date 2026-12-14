@@ -214,7 +214,9 @@ Equipment charts may group gear with different stats under the same name. Check 
 ## Buy cheap and sell to a shop
 
 ### Run a fresh scan first
-Open Common vendor flips to find items seen below vendor in at least two scans or two separate recorded vendor-flip purchases. The same listing can appear in consecutive scans. Search live checks today’s listings even during the full-scan cooldown. Buy only below the vendor payout.
+Open Common vendor flips to find items seen below vendor in at least two scans or two separate recorded vendor-flip purchases. The same listing can appear in consecutive scans. The last price per item comes from a scan, a purchase (Paid), or loaded listings you checked this session (Live). Green shows what you could gain at that price. Red shows how much you would lose. Even red rows are worth checking for new undercuts between scans.
+
+Use Review singles for items that do not stack or Search live for stacks. Confirm each purchase in WoW only below vendor payout. Return to Vendor flips to check the next row on the same page.
 
 AH to vendor is the fastest-moving trade in the addon. Run a new full scan, then open Vendor Flips as soon as it finishes. A bargain can disappear in the time it takes to open the item's listings.
 

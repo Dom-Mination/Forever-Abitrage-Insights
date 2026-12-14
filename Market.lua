@@ -352,17 +352,25 @@ local function cachedVendorPrice(id)
     return addon.VendorPayout(id, (select(11, C_Item.GetItemInfo(id))))
 end
 
+function addon.CommonVendorInfo(id)
+    if not C_Item or not C_Item.GetItemInfo then return end
+    local _, _, _, _, _, _, _, stack, _, _, sell = C_Item.GetItemInfo(id)
+    return addon.VendorPayout(id, sell), stack
+end
+
 function addon.CommonVendorItems()
     local byID, prices = {}, {}
     local function payout(id)
         if prices[id] == nil then prices[id] = cachedVendorPrice(id) or false end
         return prices[id]
     end
-    local function sight(id, stamp, purchase, name, vendor)
+    local function sight(id, stamp, purchase, name, vendor, price)
         local row = byID[id] or {id=id, scans=0, buys=0, last=0}
         byID[id] = row
         if purchase then row.buys = row.buys + 1 else row.scans = row.scans + 1 end
-        if stamp >= row.last then row.vendor = vendor end
+        if stamp >= row.last then
+            row.vendor, row.price, row.source = vendor, price, purchase and "Paid" or "Scan"
+        end
         row.last = math.max(row.last, stamp)
         row.name = name or row.name
     end
@@ -377,7 +385,7 @@ function addon.CommonVendorItems()
         end
         for id, record in pairs(scan.vendorLows) do
             local vendor = payout(id) or addon.VendorPayout(id, record.vendor)
-            if vendor and record.low < vendor then sight(id, scan.timestamp, false, record.name, vendor) end
+            if vendor and record.low < vendor then sight(id, scan.timestamp, false, record.name, vendor, record.low) end
         end
     end
     for _, entry in ipairs(addon.Database().tradePlans or {}) do
@@ -385,7 +393,7 @@ function addon.CommonVendorItems()
         if entry.route == "vendor" and entry.market == addon.MarketName() and trade and id then
             local vendor = payout(id) or addon.VendorPayout(id, entry.sale)
             if vendor and trade.cost < vendor * trade.quantity then
-                sight(id, trade.timestamp, true, entry.name, vendor)
+                sight(id, trade.timestamp, true, entry.name, vendor, trade.cost / trade.quantity)
             end
         end
     end
@@ -393,7 +401,18 @@ function addon.CommonVendorItems()
     for id, row in pairs(byID) do
         if row.scans >= 2 or row.buys >= 2 then
             row.name = addon.ResolveMarketItemName(id, row.name) or ("Item #" .. id)
-            result[#result+1] = row
+            -- Keep repeat candidates even when the latest ask is above payout.
+            row.priceAt = row.last
+            for _, scan in ipairs(realmMarket().history or {}) do
+                local ask = scan.asks and scan.asks[id]
+                if ask and ask.low and scan.timestamp >= row.priceAt then
+                    row.price, row.priceAt, row.source = ask.low, scan.timestamp, "Scan"
+                end
+            end
+            local vendor, stack = addon.CommonVendorInfo(id)
+            row.nonStackable = stack == 1
+            row.vendor = vendor or row.vendor
+            if row.vendor > 0 then result[#result+1] = row end
         end
     end
     table.sort(result, function(a,b)

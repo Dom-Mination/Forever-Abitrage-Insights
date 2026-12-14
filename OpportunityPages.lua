@@ -18,7 +18,7 @@ end
 
 local cash = addon.FormatCopper
 
-local function buildCommonVendors(page, listings)
+local function buildCommonVendors(page, listings, openBuyer)
     local panel = addon.AuctionPanel(page, 18, 18, 1164, 500, "Common vendor flips")
     panel:Hide()
     local note = line(panel, "GameFontHighlight", 16, 48)
@@ -28,18 +28,34 @@ local function buildCommonVendors(page, listings)
     search:SetAutoFocus(false)
     search:SetScript("OnEscapePressed", search.ClearFocus)
     line(panel, "GameFontNormal", 16, 84, "Filter")
-    local columns = {16, 370, 530, 680, 850}
-    for i, title in ipairs({"Item", "Scans below vendor", "Purchase records", "Last seen", "Vendor per unit"}) do
-        line(panel, "GameFontNormal", columns[i], 121, title)
+    local checked = {}
+    local columns = {16, 263, 329, 387, 545, 697, 853}
+    for i, title in ipairs({"Item", "Scans", "Buys", "Last price", "Vendor", "Gain / loss", "Price seen"}) do
+        if i ~= 6 then line(panel, "GameFontNormal", columns[i], 121, title) end
     end
     local all, matches, rows, offset = {}, {}, {}, 0
+    local descending
+    local function observedPrice(item)
+        local live = checked[item.id]
+        if live and live.stamp >= item.priceAt then return live.price, live.stamp, "Live" end
+        return item.price, item.priceAt, item.source
+    end
     local prev, nextPage, position
     local function render()
         for i, row in ipairs(rows) do
             local item = matches[offset+i]
             row.action:SetShown(item ~= nil)
             row.item = item
-            local values = item and {item.name, item.scans, item.buys, date("%m/%d %H:%M", item.last), addon.CardMoney(item.vendor)} or {}
+            local values = {}
+            if item then
+                local price, stamp, source = observedPrice(item)
+                local gap = item.vendor - price
+                local spread = gap == 0 and "Even" or
+                    ((gap > 0 and "|cff62df80+" or "|cffff8275-") .. addon.CardMoney(math.abs(gap)) .. "|r")
+                values = {item.name, item.scans, item.buys, addon.CardMoney(price), addon.CardMoney(item.vendor),
+                    spread, source .. date(" %m/%d %H:%M", stamp)}
+                row.action:SetText(item.nonStackable and "Review singles" or "Search live")
+            end
             for j, cell in ipairs(row.cells) do cell:SetText(values[j] or "") end
         end
         prev:SetEnabled(offset > 0)
@@ -60,8 +76,17 @@ local function buildCommonVendors(page, listings)
         row.action = button(panel, 1015, y-5, 132, "Search live", function()
             local item = row.item
             if item then
-                local ok, reason = addon.OpenLiveBuy(item.id, item.name, false, true)
-                if not ok then note:SetText(reason) end
+                search:ClearFocus()
+                local vendor, stack = addon.CommonVendorInfo(item.id)
+                if not vendor or vendor <= 0 or not stack or stack < 1 then
+                    local ok, reason = addon.OpenLiveBuy(item.id, item.name, false, true)
+                    if not ok then note:SetText(reason) end
+                    return
+                end
+                openBuyer({output=item.id, outputName=item.name, sale=vendor, nonStackable=stack == 1},
+                    stack == 1, function(price)
+                        checked[item.id] = {price=price, stamp=time()}
+                    end)
             end
         end)
         rows[i] = row
@@ -69,19 +94,34 @@ local function buildCommonVendors(page, listings)
     prev = button(panel, 16, 450, 94, "Previous", function() offset=offset-#rows; render() end)
     nextPage = button(panel, 116, 450, 94, "Next", function() offset=offset+#rows; render() end)
     position = line(panel, "GameFontHighlight", 225, 457)
-    local function filter()
+    local function filter(keepPage)
         local term = string.lower(strtrim(search:GetText()))
-        matches, offset = {}, 0
+        matches = {}
+        if not keepPage then offset = 0 end
         for _, item in ipairs(all) do
             if string.find(string.lower(item.name),term,1,true) or tostring(item.id)==term then matches[#matches+1]=item end
         end
+        if descending ~= nil then
+            table.sort(matches, function(a,b)
+                local left, right = a.vendor - observedPrice(a), b.vendor - observedPrice(b)
+                if left == right then return a.id < b.id end
+                if descending then return left > right end
+                return left < right
+            end)
+        end
         render()
     end
-    search:SetScript("OnTextChanged", filter)
+    button(panel, columns[6]-6, 116, 146, "Gain / loss", function(self)
+        descending = not descending
+        self:SetText(descending and "Gain / loss: High first" or "Gain / loss: Low first")
+        filter(false)
+    end)
+    search:SetScript("OnTextChanged", function() filter(false) end)
     local function refresh()
         all = addon.CommonVendorItems()
-        note:SetText("Seen below vendor in 2+ scans or purchase records. Check live listings for a buyout below the vendor price.")
-        filter()
+        note:SetText("Below vendor in 2+ scans or purchases. Prices are per item. Check again even on red rows. Only buy below vendor.")
+        filter(true)
+        if offset >= #matches and offset > 0 then offset = 0; render() end
     end
     button(panel, 982, 450, 165, "Back to vendor flips", function()
         search:ClearFocus()
@@ -98,13 +138,14 @@ end
 
 function addon.BuildOpportunityPage(page, crafting, onQuote, vendorPage, openChart)
     local tab = page
-    local refreshCommon
+    local refreshCommon, openBuyer
     if vendorPage then
         page = CreateFrame("Frame", nil, tab)
         page:SetAllPoints()
-        refreshCommon = buildCommonVendors(tab, page)
+        openBuyer = addon.BuildVendorBuyer(tab)
+        refreshCommon = buildCommonVendors(tab, page, openBuyer)
     end
-    local openBuyer = vendorPage and addon.BuildVendorBuyer(tab)
+
     local totalCard = addon.AuctionMetric(page, 18, 19, 297, crafting and "Known recipes" or vendorPage and "AH to vendor" or "AH flips")
     local readyCard = addon.AuctionMetric(page, 326, 19, 300, crafting and "Profitable at scan prices" or vendorPage and "Vendor to AH" or "Recovery bets")
     local bestCard = addon.AuctionMetric(page, 637, 19, 545, "Best projected profit in view")

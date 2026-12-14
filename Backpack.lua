@@ -4,7 +4,10 @@ local discoveredCombined
 
 local function isBackpack(bag)
     if bag == ContainerFrameCombinedBags or bag == discoveredCombined then return true end
-    if bag.GetBagID and bag:GetBagID() == 0 then return true end
+    if bag.GetBagID then
+        local id = bag:GetBagID()
+        if id ~= nil then return id == 0 end
+    end
     if bag == ContainerFrame1 then return true end
     return bag.GetID and bag:GetID() == 0
 end
@@ -15,6 +18,14 @@ local function attach(bag)
     footer:SetPoint("BOTTOMLEFT", bag, "BOTTOMLEFT", 18, 4)
     footer:SetSize(166, 18)
     footer:EnableMouse(false)
+    local edge = footer:CreateTexture(nil, "BACKGROUND")
+    edge:SetAllPoints()
+    edge:SetColorTexture(0.55, 0.39, 0.14, 1)
+    local fill = footer:CreateTexture(nil, "BORDER")
+    fill:SetPoint("TOPLEFT", 1, -1)
+    fill:SetPoint("BOTTOMRIGHT", -1, 1)
+    fill:SetColorTexture(0.08, 0.065, 0.05, 1)
+    footer.edge, footer.fill = edge, fill
     local label = footer:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
     label:SetPoint("LEFT")
     label:SetJustifyH("LEFT")
@@ -22,6 +33,10 @@ local function attach(bag)
     footer:Hide()
     footers[bag] = footer
     bag:HookScript("OnShow", function() addon.RefreshBackpackSum() end)
+    bag:HookScript("OnSizeChanged", function() addon.RefreshBackpackSum() end)
+    bag:HookScript("OnHide", function()
+        if discoveredCombined == bag then discoveredCombined = nil end
+    end)
 end
 
 local function update()
@@ -36,9 +51,29 @@ local function update()
             local money = bag.MoneyFrame or (name and _G[name .. "MoneyFrame"])
             footer:SetFrameLevel(math.max(bag:GetFrameLevel()+10, money and money:GetFrameLevel()+1 or 0))
             local bottom = bag:GetBottom()
-            local moneyY = money and money:IsVisible() and select(2, money:GetCenter())
+            local combined = bag == ContainerFrameCombinedBags or bag == discoveredCombined
             footer:ClearAllPoints()
-            footer:SetPoint("LEFT", bag, "BOTTOMLEFT", 18, moneyY and bottom and moneyY - bottom or 13)
+            footer.value:ClearAllPoints()
+            footer.edge:SetShown(not combined)
+            footer.fill:SetShown(not combined)
+            if combined then
+                local moneyY = money and money:IsVisible() and select(2, money:GetCenter())
+                footer:SetSize(166, 18)
+                footer:SetPoint("LEFT", bag, "BOTTOMLEFT", 18, moneyY and bottom and moneyY - bottom or 13)
+                footer.value:SetPoint("LEFT")
+            else
+                -- Extend only our own frame. WoW owns bag stacking and the cash line.
+                local width = math.max(166, bag:GetWidth() - 12)
+                footer:SetSize(width, 22)
+                if bottom and bottom >= 24 then
+                    footer:SetPoint("TOP", bag, "BOTTOM", 0, -2)
+                elseif (bag:GetLeft() or 0) >= width + 2 then
+                    footer:SetPoint("BOTTOMRIGHT", bag, "BOTTOMLEFT", -2, 3)
+                else
+                    footer:SetPoint("BOTTOMLEFT", bag, "BOTTOMRIGHT", 2, 3)
+                end
+                footer.value:SetPoint("CENTER")
+            end
             if not caption then
                 local sum = addon.BackpackSaleEstimate()
                 caption = "|cffffd681Bag sum|r  " .. (sum and addon.CardMoney(sum) or "—")

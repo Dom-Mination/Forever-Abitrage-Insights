@@ -61,6 +61,7 @@ function addon.BuildVendorBuyer(page)
                 message("Waiting for live listings for " .. s.name .. ".")
                 return
             end
+            local observed
             local best, hasSingle, cheapest, owned, priced = nil, false, nil, 0, 0
             for i = 1, count do
                 local r = api.GetItemSearchResultInfo(key, i)
@@ -73,6 +74,10 @@ function addon.BuildVendorBuyer(page)
                         cheapest = math.min(cheapest or r.buyoutAmount, r.buyoutAmount)
                     end
                 end
+                if s.observe and r and r.auctionID and not s.used[r.auctionID] and not r.containsOwnerItem
+                    and not r.containsAccountItem and units and units > 0 and r.buyoutAmount and r.buyoutAmount > 0 then
+                    observed = math.min(observed or math.huge, r.buyoutAmount / units)
+                end
                 if r and r.auctionID and not s.used[r.auctionID] and not r.containsOwnerItem and not r.containsAccountItem
                     and units and units > 0 and units <= remaining and r.buyoutAmount
                     and r.buyoutAmount > 0 and r.buyoutAmount <= budget and r.buyoutAmount < units*s.vendor
@@ -82,6 +87,7 @@ function addon.BuildVendorBuyer(page)
                         and (not best or r.buyoutAmount*quantityOf(s, best) < best.buyoutAmount*units) then best = r end
                 end
             end
+            if observed then s.observe(observed) end
             if s.singles and s.lastGroup then
                 local previous = s.lastGroup
                 local stale = false
@@ -155,6 +161,14 @@ function addon.BuildVendorBuyer(page)
                 if r and r.unitPrice and r.unitPrice > 0 then tiers[#tiers+1] = r end
             end
             table.sort(tiers, function(a,b) return a.unitPrice < b.unitPrice end)
+            if s.observe then
+                for _, tier in ipairs(tiers) do
+                    if not tier.containsOwnerItem and not tier.containsAccountItem then
+                        s.observe(tier.unitPrice)
+                        break
+                    end
+                end
+            end
             for _, r in ipairs(tiers) do
                 if r.unitPrice >= s.vendor or r.containsOwnerItem or r.containsAccountItem then break end
                 local n = math.min(r.quantity, remaining-count, math.floor((budget-cost)/r.unitPrice))
@@ -295,9 +309,9 @@ function addon.BuildVendorBuyer(page)
         end
     end)
     panel:Hide()
-    return function(quote, queueSingles)
+    return function(quote, queueSingles, observe)
         local limits = addon.Assumptions()
-        session = {id=quote.output, name=quote.outputName or quote.name, vendor=quote.sale, limit=limits.quantity,
+        session = {observe=observe, id=quote.output, name=quote.outputName or quote.name, vendor=quote.sale, limit=limits.quantity,
             budget=addon.InvestmentBudget(limits), nonStackable=quote.nonStackable == true,
             spent=0, units=0, used={}}
         local canQueue = session.nonStackable and auction.StartItemBuyout ~= nil
